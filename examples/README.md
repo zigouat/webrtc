@@ -15,6 +15,9 @@ The examples are a rewrite of the [pion](https://github.com/pion/webrtc) example
 * [Data Channels](data-channels): The data-channels example shows how you can send/recv DataChannel messages from a web browser.
 * [Data Channels Flow Control](data-channels-flow-control): Example data-channels-flow-control shows how to use the DataChannel API efficiently. You can measure the amount the rate at which the remote peer is receiving data, and structure your application accordingly.
 
+### Miscellaneous
+* [ICE Restart](ice-restart): Example ice-restart demonstrates how a WebRTC connection can roam between networks. This example restarts ICE in a loop and prints the new addresses it uses each time.
+
 ### Usage
 
 All examples will start a web server at port `9000` that will serve the javascript/html files. Head to your browser and open `http://localhost:9000` to start playing the video.
