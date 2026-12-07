@@ -62,21 +62,11 @@ pub const supported_video_codecs = &[_]RtpCodecParameters{
             .rtcp_feedbacks = .{ .nack = true, .nack_pli = true },
         },
     },
-    .{
-        .payload_type = 104,
-        .rtp_codec = .{
-            .mime_type = MimeType.H264,
-            .clock_rate = 90_000,
-            .fmtp_params = .{
-                .h264 = .{
-                    .profile_level_id = 0x42e01f,
-                    .level_asymmetry_allowed = true,
-                    .packetization_mode = 1,
-                },
-            },
-            .rtcp_feedbacks = .{ .nack = true, .nack_pli = true },
-        },
-    },
+    h264(104, 0x42e01f),
+    h264(98, 0x42001f),
+    h264(100, 0x4d001f),
+    h264(102, 0x640c1f),
+    h264(106, 0x64001f),
 };
 
 pub const supported_audio_codecs = &[_]RtpCodecParameters{
@@ -170,6 +160,24 @@ pub fn registerDefaultCodecs(self: *MediaEngine, allocator: std.mem.Allocator) E
     for (supported_audio_codecs) |codec| {
         try self.registerCodec(allocator, .audio, codec.rtp_codec);
     }
+}
+
+fn h264(payload_type: u8, profile_level_id: u24) RtpCodecParameters {
+    return .{
+        .payload_type = payload_type,
+        .rtp_codec = .{
+            .mime_type = MimeType.H264,
+            .clock_rate = 90_000,
+            .fmtp_params = .{
+                .h264 = .{
+                    .profile_level_id = profile_level_id,
+                    .level_asymmetry_allowed = true,
+                    .packetization_mode = 1,
+                },
+            },
+            .rtcp_feedbacks = .{ .nack = true, .nack_pli = true },
+        },
+    };
 }
 
 test "registerCodec stores a supported codec with its payload type" {
