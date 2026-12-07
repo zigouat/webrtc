@@ -59,7 +59,15 @@ pub const RtpCodec = struct {
             std.ascii.eqlIgnoreCase(a.mime_type, MimeType.Opus)) return true;
 
         if (a.fmtp_params != null and b.fmtp_params == null or a.fmtp_params == null and b.fmtp_params != null) return false;
-        if (a.fmtp_params) |a_fmtp| if (b.fmtp_params) |*b_fmtp| return a_fmtp.eql(b_fmtp);
+        if (a.fmtp_params) |*a_fmtp| if (b.fmtp_params) |*b_fmtp| {
+            if (a_fmtp.* == .h264 and b_fmtp.* == .h264) {
+                const a_h264 = &a_fmtp.h264;
+                const b_h264 = &b_fmtp.h264;
+                return a_h264.packetization_mode == b_h264.packetization_mode and
+                    a_h264.profile_level_id >> 8 == b_h264.profile_level_id >> 8;
+            }
+            return a_fmtp.eql(b_fmtp);
+        };
         return true;
     }
 
@@ -68,6 +76,21 @@ pub const RtpCodec = struct {
             const a: RtpCodec = .{ .mime_type = MimeType.H264, .clock_rate = 9000 };
             const b: RtpCodec = .{ .mime_type = MimeType.H264, .clock_rate = 9000 };
             try testing.expect(a.eql(&b));
+        }
+        {
+            const a: RtpCodec = .{ .mime_type = MimeType.H264, .clock_rate = 90_000, .fmtp_params = .{ .h264 = .{ .profile_level_id = 0x42e01f, .packetization_mode = 1 } } };
+            const b: RtpCodec = .{ .mime_type = MimeType.H264, .clock_rate = 90_000, .fmtp_params = .{ .h264 = .{ .profile_level_id = 0x42e034, .packetization_mode = 1, .level_asymmetry_allowed = true } } };
+            try testing.expect(a.eql(&b));
+        }
+        {
+            const a: RtpCodec = .{ .mime_type = MimeType.H264, .clock_rate = 90_000, .fmtp_params = .{ .h264 = .{ .profile_level_id = 0x42e01f, .packetization_mode = 1 } } };
+            const b: RtpCodec = .{ .mime_type = MimeType.H264, .clock_rate = 90_000, .fmtp_params = .{ .h264 = .{ .profile_level_id = 0x42001f, .packetization_mode = 1 } } };
+            try testing.expect(!a.eql(&b));
+        }
+        {
+            const a: RtpCodec = .{ .mime_type = MimeType.H264, .clock_rate = 90_000, .fmtp_params = .{ .h264 = .{ .profile_level_id = 0x42e01f, .packetization_mode = 1 } } };
+            const b: RtpCodec = .{ .mime_type = MimeType.H264, .clock_rate = 90_000, .fmtp_params = .{ .h264 = .{ .profile_level_id = 0x42e01f, .packetization_mode = 0 } } };
+            try testing.expect(!a.eql(&b));
         }
     }
 };
