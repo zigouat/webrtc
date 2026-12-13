@@ -2,7 +2,6 @@ const std = @import("std");
 const PeerConnection = @import("../peer_connection.zig");
 const webrtc = @import("../webrtc.zig");
 const SDPSession = @import("../sdp_session.zig");
-const InternalDataChannel = @import("../internal_data_channel.zig");
 
 const testing = std.testing;
 

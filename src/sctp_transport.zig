@@ -130,8 +130,8 @@ pub const AcceptStreamError = OpenStreamError || error{AssocNotConnected};
 pub fn acceptStream(sctp_transport: *SctpTranport, dc: *const DataChannel, channel_id: DataChannel.ChannelId) AcceptStreamError!void {
     try sctp_transport.streams.ensureUnusedCapacity(sctp_transport.assoc.allocator, 1);
     if (sctp_transport.streams.contains(dc.id.?)) return error.NoAvailableStreamId;
-    try sctp_transport.handleWrite(dc.writeAckMessage(), .reliable);
     try sctp_transport.assoc.setStreamWeight(dc.id.?, @backingInt(dc.priority));
+    try sctp_transport.handleWrite(dc.writeAckMessage(), .reliable);
     sctp_transport.streams.putAssumeCapacity(dc.id.?, .{ .channel_id = channel_id });
 }
 
