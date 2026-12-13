@@ -63,6 +63,7 @@ pub fn init(allocator: std.mem.Allocator, init_config: InitConfig) SctpTranport 
             .supported_extensions = .{
                 .stream_reconfiguration = true,
                 .partial_reliability = true,
+                .message_interleaving = true,
             },
         }),
         .max_message_size = default_max_message_size,
@@ -106,13 +107,20 @@ pub fn deinit(sctp_transport: *SctpTranport) void {
 
 pub const OpenStreamError = error{NoAvailableStreamId} || std.mem.Allocator.Error;
 
-pub fn openStream(sctp_transport: *SctpTranport, channel_id: DataChannel.ChannelId, stream_id: ?u16, buffer_threshold: u32) OpenStreamError!u16 {
+pub const OpenStreamConfig = struct {
+    stream_id: ?u16,
+    buffer_threshold: u32 = 0,
+    priority: u16,
+};
+
+pub fn openStream(sctp_transport: *SctpTranport, channel_id: DataChannel.ChannelId, config: OpenStreamConfig) OpenStreamError!u16 {
     try sctp_transport.streams.ensureUnusedCapacity(sctp_transport.assoc.allocator, 1);
-    const sid = if (stream_id) |sid| blk: {
+    const sid = if (config.stream_id) |sid| blk: {
         if (sctp_transport.streams.contains(sid) or sid >= sctp_transport.assoc.outbound_streams) return error.NoAvailableStreamId;
         break :blk sid;
     } else try sctp_transport.nextStreamId();
-    try sctp_transport.setDataChannelBufferedAmountLowThreshold(sid, buffer_threshold);
+    try sctp_transport.setDataChannelBufferedAmountLowThreshold(sid, config.buffer_threshold);
+    try sctp_transport.assoc.setStreamWeight(sid, config.priority);
     sctp_transport.streams.putAssumeCapacity(sid, .{ .channel_id = channel_id });
     return sid;
 }
@@ -122,6 +130,7 @@ pub const AcceptStreamError = OpenStreamError || error{AssocNotConnected};
 pub fn acceptStream(sctp_transport: *SctpTranport, dc: *const DataChannel, channel_id: DataChannel.ChannelId) AcceptStreamError!void {
     try sctp_transport.streams.ensureUnusedCapacity(sctp_transport.assoc.allocator, 1);
     if (sctp_transport.streams.contains(dc.id.?)) return error.NoAvailableStreamId;
+    try sctp_transport.assoc.setStreamWeight(dc.id.?, @backingInt(dc.priority));
     try sctp_transport.handleWrite(dc.writeAckMessage(), .reliable);
     sctp_transport.streams.putAssumeCapacity(dc.id.?, .{ .channel_id = channel_id });
 }

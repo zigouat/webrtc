@@ -13,8 +13,8 @@
             .hash = "media_protocols-0.3.0-WF_ij0CQCQAJa2kal0Ah2VdnmVc9RTkFmrRqxRaxl1zM",
         },
         .sctp = .{
-            .url = "git+https://github.com/zigouat/sctp.git#ff4d6f960c8c52d5985b6db236400ea2d58b8cc0",
-            .hash = "sctp-0.1.0-jRqUYCkpBQCZZjIiL2_rF9EXx7IUyL-hloOPuO4SiES0",
+            .url = "git+https://github.com/zigouat/sctp.git#884b83a3f31ce8f9576b1f6962827c6821c4e99c",
+            .hash = "sctp-0.1.0-jRqUYB6wBgCijT91NqqjZ1XhkMYTmKEwebXNF7E7kpM3",
         },
         .mbedtls = .{
             .url = "git+https://github.com/allyourcodebase/mbedtls.git#55f2af148634945e9508a3a50de2ccfe65eb971f",

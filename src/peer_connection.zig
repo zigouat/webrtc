@@ -579,7 +579,11 @@ pub fn createDataChannel(pc: *PeerConnection, label: []const u8, params: DataCha
     const channel_id: DataChannel.ChannelId = @intCast(pc.data_channels.items.len);
 
     if (pc.sctp_transport.connection_state == .connected) {
-        dc.id = try pc.sctp_transport.openStream(channel_id, params.id, dc.buffered_amount_low_threshold);
+        dc.id = try pc.sctp_transport.openStream(channel_id, .{
+            .stream_id = params.id,
+            .buffer_threshold = dc.buffered_amount_low_threshold,
+            .priority = @backingInt(params.priority),
+        });
     }
 
     pc.data_channels.appendAssumeCapacity(dc);
@@ -1505,7 +1509,11 @@ fn openPendingDataChannel(pc: *PeerConnection, channel_id: DataChannel.ChannelId
     const dc = pc.getInternalDataChannel(channel_id);
     const negotiated = dc.id != null;
 
-    dc.id = pc.sctp_transport.openStream(channel_id, dc.id, dc.buffered_amount_low_threshold) catch |err| switch (err) {
+    dc.id = pc.sctp_transport.openStream(channel_id, .{
+        .stream_id = dc.id,
+        .buffer_threshold = dc.buffered_amount_low_threshold,
+        .priority = @backingInt(dc.priority),
+    }) catch |err| switch (err) {
         error.NoAvailableStreamId => {
             dc.ready_state = .closed;
             pc.events.pushBackAssumeCapacity(.{ .data_channel = .{ .close = channel_id } });

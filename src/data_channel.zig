@@ -57,6 +57,10 @@ pub fn ordered(dc: DataChannel) bool {
     return dc.internal().ordered;
 }
 
+pub fn priority(dc: DataChannel) InternalDataChannel.Priority {
+    return dc.internal().priority;
+}
+
 pub fn maxPacketLifetime(dc: DataChannel) ?u32 {
     return dc.internal().max_packet_lifetime;
 }
