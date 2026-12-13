@@ -2,6 +2,7 @@ const std = @import("std");
 const PeerConnection = @import("../peer_connection.zig");
 const webrtc = @import("../webrtc.zig");
 const SDPSession = @import("../sdp_session.zig");
+const InternalDataChannel = @import("../internal_data_channel.zig");
 
 const testing = std.testing;
 
@@ -981,9 +982,10 @@ test "PeerConnection.createDataChannel" {
     var pair = try ConnectionPair.init(.{});
     defer pair.deinit();
 
-    const dc1 = try pair.conn1.pc.createDataChannel("chat1", .{});
+    const dc1 = try pair.conn1.pc.createDataChannel("chat1", .{ .priority = .high });
     const dc2 = try pair.conn2.pc.createDataChannel("chat2", .{
         .max_packet_lifetime = 1000,
+        .priority = .above_normal,
     });
 
     const dc3 = try pair.conn1.pc.createDataChannel("chat3", .{ .id = 42 });
@@ -1013,6 +1015,13 @@ test "PeerConnection.createDataChannel" {
     }
     try testing.expectEqual(42, dc3.streamId());
     try testing.expectEqual(42, dc4.streamId());
+
+    const conn1_dc2 = pair.conn1.findDataChannel(dc2.label()) orelse return error.TestFailed;
+    const conn2_dc1 = pair.conn2.findDataChannel(dc1.label()) orelse return error.TestFailed;
+    try testing.expectEqual(.high, dc1.priority());
+    try testing.expectEqual(.high, conn2_dc1.priority());
+    try testing.expectEqual(.above_normal, dc2.priority());
+    try testing.expectEqual(.above_normal, conn1_dc2.priority());
 
     try testing.expectError(error.NoAvailableStreamId, pair.conn1.pc.createDataChannel("chat5", .{ .id = 42 }));
 

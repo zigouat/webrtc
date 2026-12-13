@@ -44,7 +44,7 @@ pub const Message = union(MessageType) {
     ack: void,
     open: struct {
         channel_type: ChannelType,
-        priority: u16,
+        priority: Priority,
         reliability_param: u32,
         label: []const u8,
         protocol: []const u8,
@@ -60,7 +60,7 @@ pub const Message = union(MessageType) {
             },
             .open => {
                 const channel_type = r.takeEnum(ChannelType, .big) catch return error.ParseError;
-                const priority = r.takeInt(u16, .big) catch return error.ParseError;
+                const priority = Priority.fromInt(r.takeInt(u16, .big) catch return error.ParseError);
                 const reliability_param = r.takeInt(u32, .big) catch return error.ParseError;
 
                 const label_length = r.takeInt(u16, .big) catch return error.ParseError;
@@ -100,7 +100,24 @@ pub const Message = union(MessageType) {
                 .partial_reliable_rexmit, .partial_reliable_rexmit_unordered => @intCast(@min(open_msg.reliability_param, std.math.maxInt(u15))),
                 else => null,
             },
+            .priority = open_msg.priority,
             .id = stream_id,
+        };
+    }
+};
+
+pub const Priority = enum(u16) {
+    below_normal = 128,
+    normal = 256,
+    above_normal = 512,
+    high = 1024,
+
+    fn fromInt(value: u16) Priority {
+        return switch (value) {
+            0...128 => .below_normal,
+            129...256 => .normal,
+            257...512 => .above_normal,
+            else => .high,
         };
     }
 };
@@ -109,6 +126,7 @@ pub const Parameters = struct {
     ordered: bool = true,
     max_packet_lifetime: ?u32 = null,
     max_retransmits: ?u15 = null,
+    priority: Priority = .normal,
     protocol: []const u8 = "",
     id: ?u16 = null,
 };
@@ -119,6 +137,7 @@ label_length: u16,
 ordered: bool,
 max_packet_lifetime: ?u32,
 max_retransmits: ?u15,
+priority: Priority,
 buffered_amount_low_threshold: u32,
 ready_state: State,
 
@@ -134,6 +153,7 @@ pub fn init(allocator: std.mem.Allocator, label: []const u8, params: Parameters)
         .ordered = params.ordered,
         .max_packet_lifetime = params.max_packet_lifetime,
         .max_retransmits = params.max_retransmits,
+        .priority = params.priority,
         .buffered_amount_low_threshold = 0,
         .ready_state = State.connecting,
     };
@@ -159,7 +179,7 @@ pub fn writeOpenMessage(data_channel: *const InternalDataChannel, buffer: []u8) 
     try w.writeInt(u8, @backingInt(MessageType.open), .big);
     const channel_type = data_channel.getChannelType();
     try w.writeInt(u8, @backingInt(channel_type), .big);
-    try w.writeInt(u16, 0, .big); // priority
+    try w.writeInt(u16, @backingInt(data_channel.priority), .big);
     try w.writeInt(u32, switch (channel_type) {
         .reliable, .reliable_unordered => 0,
         .partial_reliable_rexmit, .partial_reliable_rexmit_unordered => data_channel.max_retransmits.?,
@@ -261,7 +281,7 @@ test "InternalDataChannel.Message.parse" {
 
     const open_msg = msg.open;
     try testing.expectEqual(.reliable, open_msg.channel_type);
-    try testing.expectEqual(0, open_msg.priority);
+    try testing.expectEqual(.below_normal, open_msg.priority);
     try testing.expectEqual(0, open_msg.reliability_param);
     try testing.expectEqualStrings("data", open_msg.label);
     try testing.expectEqualStrings("", open_msg.protocol);
@@ -269,7 +289,7 @@ test "InternalDataChannel.Message.parse" {
 
 test "InternalDataChannel.writeOpenMessage" {
     const expected = [_]u8{
-        0x03, 0x00, 0x00, 0x00, 0x00,
+        0x03, 0x00, 0x01, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x04,
         0x00, 0x00, 0x64, 0x61, 0x74,
         0x61,
@@ -297,7 +317,7 @@ test "InternalDataChannel.Message.parse open with protocol and reliability" {
 
     const open_msg = msg.open;
     try testing.expectEqual(.partial_reliable_rexmit_unordered, open_msg.channel_type);
-    try testing.expectEqual(256, open_msg.priority);
+    try testing.expectEqual(.normal, open_msg.priority);
     try testing.expectEqual(5, open_msg.reliability_param);
     try testing.expectEqualStrings("abc", open_msg.label);
     try testing.expectEqualStrings("json", open_msg.protocol);
@@ -338,7 +358,7 @@ test "InternalDataChannel.Message.toParameters" {
         expected.protocol = "proto";
         const msg: Message = .{ .open = .{
             .channel_type = channel_type,
-            .priority = 0,
+            .priority = .normal,
             .reliability_param = 9,
             .label = "label",
             .protocol = "proto",
